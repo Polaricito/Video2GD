@@ -1,5 +1,5 @@
 #define MyAppName "Video2GD"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "Meowl"
 #define MyAppExeName "Video2GD.exe"
 

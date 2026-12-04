@@ -35,6 +35,51 @@ object GeodeModInstaller {
     const val REPO_URL = "https://github.com/Polaricito/Video2GD"
     const val RELEASE_API_URL = "https://api.github.com/repos/Polaricito/Video2GD/releases/latest"
 
+    fun geodeVideoInboxDir(modsDirPath: String): File {
+        val modsDir = File(modsDirPath)
+        val geodeDir = modsDir.parentFile ?: modsDir
+        return File(geodeDir, "video2gd")
+    }
+
+    fun copyGdvidToGeodeInbox(
+        sourceBytes: ByteArray,
+        fileName: String,
+        modsDirPath: String,
+    ): File {
+        val inbox = geodeVideoInboxDir(modsDirPath)
+        if (!inbox.exists() && !inbox.mkdirs()) {
+            throw IllegalStateException("Cannot create Geode video2gd folder: ${inbox.absolutePath}")
+        }
+        val cleanName = if (fileName.endsWith(".gdvid", ignoreCase = true)) fileName else "$fileName.gdvid"
+        val dest = File(inbox, cleanName)
+        dest.writeBytes(sourceBytes)
+        return dest
+    }
+
+    fun scanAvailableGdvidFiles(outputDir: String, modsDir: String): List<File> {
+        val dirs = listOfNotNull(
+            File(outputDir),
+            geodeVideoInboxDir(modsDir),
+            File("/storage/emulated/0/Download/Video2GD"),
+            File("/storage/emulated/0/Download"),
+        )
+        val seenPaths = HashSet<String>()
+        val found = ArrayList<File>()
+        for (dir in dirs) {
+            if (!dir.isDirectory) continue
+            val children = dir.listFiles() ?: continue
+            for (f in children) {
+                if (f.isFile && f.name.endsWith(".gdvid", ignoreCase = true)) {
+                    val key = runCatching { f.canonicalPath }.getOrDefault(f.absolutePath)
+                    if (seenPaths.add(key)) {
+                        found.add(f)
+                    }
+                }
+            }
+        }
+        return found.sortedByDescending { it.lastModified() }
+    }
+
     fun inspectInstalledMod(modsDirPath: String): InstalledModInfo {
         val modFile = File(modsDirPath, MOD_FILE_NAME)
         if (!modFile.isFile) {

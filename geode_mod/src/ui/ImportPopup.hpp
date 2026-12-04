@@ -20,6 +20,7 @@ protected:
     bool initWithContext(LevelBrowserLayer* browser, LevelEditorLayer* editor);
 
     void onPickFile(cocos2d::CCObject*);
+    void onOpenLocalList(cocos2d::CCObject*);
     void onCycleZLayer(cocos2d::CCObject*);
     void onCycleScale(cocos2d::CCObject*);
     void onCycleZoom(cocos2d::CCObject*);
@@ -27,6 +28,7 @@ protected:
     void onToggleFollowY(cocos2d::CCObject*);
     void onToggleNong(cocos2d::CCObject*);
     void onImport(cocos2d::CCObject*);
+    void loadSelectedPath(std::filesystem::path const& picked);
     void refreshInfoLabel();
 
     LevelBrowserLayer* m_browser = nullptr;

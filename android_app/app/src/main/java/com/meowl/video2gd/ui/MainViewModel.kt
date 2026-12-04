@@ -83,7 +83,9 @@ data class ConvertUiState(
 data class ViewerUiState(
     val fileName: String? = null,
     val gdvid: GdvidData? = null,
+    val rawBytes: ByteArray? = null,
     val decodedFrames: List<ByteArray> = emptyList(),
+    val availableGdvidFiles: List<File> = emptyList(),
     val report: EstimateReport? = null,
     val currentFrameIdx: Int = 0,
     val isPlaying: Boolean = false,
@@ -136,6 +138,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshPermissions()
         refreshInstalledModStatus()
+        refreshAvailableGdvidFiles()
     }
 
     fun selectTab(tab: AppTab) {
@@ -148,6 +151,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshInstalledModStatus()
         } else if (tab == AppTab.SETTINGS) {
             refreshPermissions()
+        } else if (tab == AppTab.VIEWER) {
+            refreshAvailableGdvidFiles()
+        }
+    }
+
+    fun refreshAvailableGdvidFiles() {
+        val outDir = _settings.value.gdvidOutputDir
+        val modsDir = _settings.value.geodeModsDir
+        viewModelScope.launch(Dispatchers.IO) {
+            val files = GeodeModInstaller.scanAvailableGdvidFiles(outDir, modsDir)
+            _viewer.update { it.copy(availableGdvidFiles = files) }
         }
     }
 
@@ -433,6 +447,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         useRle = true,
                     )
 
+                    // Best-effort sync to Geode's shared folder so the mod sees it immediately
+                    runCatching {
+                        GeodeModInstaller.copyGdvidToGeodeInbox(
+                            sourceBytes = finalFile.readBytes(),
+                            fileName = finalFile.name,
+                            modsDirPath = _settings.value.geodeModsDir,
+                        )
+                    }
+
                     val report = GdvidProcessor.estimateLevelStats(
                         mode = st.mode,
                         width = w,
@@ -458,6 +481,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             res.onSuccess { (file, bytesWritten, rep) ->
+                refreshAvailableGdvidFiles()
                 val kb = bytesWritten / 1024f
                 val doneMsg = if (isEn) {
                     "Exported ${file.name} (${String.format(java.util.Locale.US, "%.1f", kb)} KB) to ${file.parent}"
@@ -528,7 +552,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _viewer.update { it.copy(loading = true, error = null, message = null) }
         val res = withContext(Dispatchers.IO) {
             runCatching {
-                val gd = GdvidCodec.readGdvid(loader())
+                val raw = loader()
+                val gd = GdvidCodec.readGdvid(raw)
                 val disp = if (gd.mode == GdvidConstants.MODE_VANILLA_RECTS) {
                     gd.framesRects.map { GdvidProcessor.reconstructRectsFrame(it, gd.palette, gd.width, gd.height) }
                 } else {
@@ -546,20 +571,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     audioBytesLen = gd.audioMp3.size,
                     isEn = isEn,
                 )
-                Triple(gd, disp, rep)
+                Pair(raw, Triple(gd, disp, rep))
             }
         }
-        res.onSuccess { (gd, disp, rep) ->
+        res.onSuccess { (raw, triple) ->
+            val (gd, disp, rep) = triple
             prepareViewerAudio(gd.audioMp3)
-            _viewer.value = ViewerUiState(
-                fileName = displayName,
-                gdvid = gd,
-                decodedFrames = disp,
-                report = rep,
-                currentFrameIdx = 0,
-                isPlaying = false,
-                loading = false,
-            )
+            _viewer.update { cur ->
+                cur.copy(
+                    fileName = displayName,
+                    gdvid = gd,
+                    rawBytes = raw,
+                    decodedFrames = disp,
+                    report = rep,
+                    currentFrameIdx = 0,
+                    isPlaying = false,
+                    loading = false,
+                )
+            }
         }.onFailure { err ->
             _viewer.update { it.copy(loading = false, error = err.message ?: "Invalid .gdvid") }
         }
@@ -649,6 +678,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             out.writeBytes(gd.audioMp3)
             _viewer.update {
                 it.copy(message = if (isEn) "MP3 saved to ${out.absolutePath}" else "MP3 guardado en ${out.absolutePath}")
+            }
+        }
+    }
+
+    fun sendCurrentViewerGdvidToGeode() {
+        val raw = _viewer.value.rawBytes ?: return
+        val name = _viewer.value.fileName ?: _viewer.value.gdvid?.name ?: "video.gdvid"
+        val isEn = S.isEn(_settings.value.lang)
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = runCatching {
+                GeodeModInstaller.copyGdvidToGeodeInbox(raw, name, _settings.value.geodeModsDir)
+            }
+            res.onSuccess { dest ->
+                refreshAvailableGdvidFiles()
+                _viewer.update {
+                    it.copy(
+                        message = if (isEn) {
+                            "Copied to Geometry Dash: ${dest.absolutePath}"
+                        } else {
+                            "Copiado a Geometry Dash: ${dest.absolutePath}"
+                        },
+                    )
+                }
+            }.onFailure { err ->
+                _viewer.update { it.copy(error = err.message ?: "Copy failed") }
             }
         }
     }

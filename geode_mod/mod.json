@@ -6,7 +6,7 @@
     },
     "id": "meowl.video2gd",
     "name": "Video2GD",
-    "version": "v1.1.0",
+    "version": "v1.1.1",
     "developer": "Meowl",
     "description": "Importa archivos .gdvid para crear niveles de Geometry Dash o reproducir video en tiempo real usando objetos reales del juego.",
     "tags": ["editor", "utility", "enhancement"],

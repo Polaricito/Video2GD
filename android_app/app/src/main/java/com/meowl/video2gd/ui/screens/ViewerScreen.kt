@@ -1,11 +1,14 @@
 package com.meowl.video2gd.ui.screens
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,19 +19,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -49,6 +58,8 @@ import com.meowl.video2gd.core.S
 import com.meowl.video2gd.ui.MainViewModel
 import com.meowl.video2gd.ui.ViewerUiState
 import com.meowl.video2gd.ui.components.SettingsGroupCard
+import com.meowl.video2gd.ui.components.SettingsIconBadge
+import com.meowl.video2gd.ui.components.SettingsInsetDivider
 import com.meowl.video2gd.ui.components.SettingsSectionHeader
 import com.meowl.video2gd.ui.theme.LocalMornyePalette
 import java.util.Locale
@@ -61,8 +72,21 @@ fun ViewerScreen(
 ) {
     val p = LocalMornyePalette.current
     val isEn = S.isEn(lang)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri: Uri? = if (res.resultCode == Activity.RESULT_OK) res.data?.data else null
         if (uri != null) vm.openGdvidFromUri(uri)
+    }
+
+    fun launchChooserForGdvid() {
+        val getContent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        val chooser = Intent.createChooser(
+            getContent,
+            if (isEn) "Open .gdvid with (Cx File Explorer / ZArchiver)..." else "Abrir .gdvid con (Cx File Explorer / ZArchiver)...",
+        )
+        picker.launch(chooser)
     }
 
     Column(
@@ -82,7 +106,7 @@ fun ViewerScreen(
         SettingsGroupCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
-                    onClick = { picker.launch(arrayOf("*/*")) },
+                    onClick = ::launchChooserForGdvid,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = p.accent),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -90,7 +114,7 @@ fun ViewerScreen(
                     Icon(Icons.Rounded.FolderOpen, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isEn) "Open .gdvid File" else "Abrir Archivo .gdvid",
+                        text = if (isEn) "Open .gdvid (Choose App...)" else "Abrir .gdvid (Elegir App...)",
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -205,6 +229,15 @@ fun ViewerScreen(
                             fontSize = 12.sp,
                         )
                     }
+                    OutlinedButton(
+                        onClick = { vm.sendCurrentViewerGdvidToGeode() },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.Extension, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (isEn) "Send to Geometry Dash (Geode)" else "Enviar a Geometry Dash (Geode)")
+                    }
                     if (loaded.audioMp3.isNotEmpty()) {
                         OutlinedButton(
                             onClick = { vm.exportViewerMp3ToOutput() },
@@ -216,6 +249,68 @@ fun ViewerScreen(
                             Text(if (isEn) "Extract Embedded .mp3" else "Extraer .mp3 Embebido")
                         }
                     }
+                }
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
+        ) {
+            Text(
+                text = if (isEn) "DETECTED .GDVID FILES" else "ARCHIVOS .GDVID DETECTADOS",
+                color = p.textSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = { vm.refreshAvailableGdvidFiles() }) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = p.textSecondary, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        SettingsGroupCard {
+            val files = state.availableGdvidFiles
+            if (files.isEmpty()) {
+                Text(
+                    text = if (isEn) {
+                        "No .gdvid files found in Download/Video2GD or Geode folder yet."
+                    } else {
+                        "No se encontraron archivos .gdvid en Download/Video2GD o Geode todavía."
+                    },
+                    color = p.textSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                files.forEachIndexed { idx, file ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.openGdvidFromPath(file.absolutePath) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        SettingsIconBadge(icon = Icons.Rounded.Movie, tint = p.accent)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(file.name, color = p.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = "${file.length() / 1024} KB · ${file.parentFile?.name.orEmpty()}",
+                                color = p.textSecondary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = p.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    if (idx < files.lastIndex) SettingsInsetDivider()
                 }
             }
         }

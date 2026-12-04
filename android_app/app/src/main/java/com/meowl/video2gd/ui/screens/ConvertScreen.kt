@@ -1,5 +1,7 @@
 package com.meowl.video2gd.ui.screens
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,8 +77,21 @@ fun ConvertScreen(
 ) {
     val p = LocalMornyePalette.current
     val isEn = S.isEn(lang)
-    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val uri: Uri? = if (res.resultCode == Activity.RESULT_OK) res.data?.data else null
         if (uri != null) vm.onVideoPicked(uri)
+    }
+
+    fun launchChooserForVideo() {
+        val getContent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+        }
+        val chooser = Intent.createChooser(
+            getContent,
+            if (isEn) "Choose Video with..." else "Elegir Video con...",
+        )
+        videoPicker.launch(chooser)
     }
 
     var presetMenuOpen by remember { mutableStateOf(false) }
@@ -99,7 +114,7 @@ fun ConvertScreen(
         SettingsGroupCard {
             Column(modifier = Modifier.padding(16.dp)) {
                 Button(
-                    onClick = { videoPicker.launch(arrayOf("video/*", "image/gif")) },
+                    onClick = ::launchChooserForVideo,
                     enabled = !state.busy,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = p.accent),

@@ -3,11 +3,20 @@
 #include <Geode/binding/ButtonSprite.hpp>
 #include <Geode/binding/CCMenuItemToggler.hpp>
 #include <Geode/binding/GJSearchObject.hpp>
+#include <Geode/loader/Dirs.hpp>
+#include <Geode/loader/Mod.hpp>
 #include <Geode/ui/Notification.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
+#include <algorithm>
 #include <array>
+#include <cctype>
+#include <functional>
+#include <iomanip>
 #include <sstream>
+#include <unordered_set>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -41,6 +50,152 @@ std::string modeToLabel(GdvidMode mode) {
     }
     return "Desconocido";
 }
+
+bool endsWithGdvidCI(std::string const& s) {
+    if (s.size() < 6) return false;
+    std::string ext = s.substr(s.size() - 6);
+    for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return ext == ".gdvid";
+}
+
+struct GdvidCandidate {
+    std::filesystem::path path;
+    std::string sourceTag;
+    uintmax_t sizeBytes = 0;
+    std::filesystem::file_time_type mtime{};
+};
+
+std::vector<GdvidCandidate> scanLocalGdvidFiles() {
+    std::vector<std::pair<std::filesystem::path, std::string>> roots;
+    std::error_code ec;
+
+    auto geodeVideoDir = std::filesystem::path(geode::dirs::getGeodeDir().string()) / "video2gd";
+    std::filesystem::create_directories(geodeVideoDir, ec);
+    roots.push_back({geodeVideoDir, "Geode"});
+
+    auto modVideosDir = std::filesystem::path(Mod::get()->getSaveDir().string()) / "videos";
+    roots.push_back({modVideosDir, "Guardado"});
+
+#ifdef GEODE_IS_ANDROID
+    roots.push_back({"/storage/emulated/0/Download/Video2GD", "Download/Video2GD"});
+    roots.push_back({"/storage/emulated/0/Download", "Download"});
+    roots.push_back({"/sdcard/Download/Video2GD", "Download/Video2GD"});
+    roots.push_back({"/sdcard/Download", "Download"});
+#endif
+
+    std::vector<GdvidCandidate> out;
+    std::unordered_set<std::string> seen;
+
+    for (auto const& [dir, tag] : roots) {
+        if (!std::filesystem::exists(dir, ec) || !std::filesystem::is_directory(dir, ec)) {
+            continue;
+        }
+        for (auto const& entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (ec) break;
+            if (!entry.is_regular_file(ec)) continue;
+            auto p = entry.path();
+            if (!endsWithGdvidCI(p.filename().string())) continue;
+
+            std::string key = p.string();
+            if (auto canon = std::filesystem::weakly_canonical(p, ec); !ec) {
+                key = canon.string();
+            }
+            if (!seen.insert(key).second) continue;
+
+            GdvidCandidate cand;
+            cand.path = p;
+            cand.sourceTag = tag;
+            cand.sizeBytes = entry.file_size(ec);
+            cand.mtime = entry.last_write_time(ec);
+            out.push_back(std::move(cand));
+        }
+    }
+
+    std::sort(out.begin(), out.end(), [](auto const& a, auto const& b) {
+        return a.mtime > b.mtime;
+    });
+    return out;
+}
+
+class GdvidListPopup : public geode::Popup {
+public:
+    static GdvidListPopup* create(std::function<void(std::filesystem::path const&)> onPick) {
+        auto* ret = new GdvidListPopup();
+        if (ret && ret->initWithCallback(std::move(onPick))) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+
+protected:
+    std::function<void(std::filesystem::path const&)> m_onPick;
+    std::vector<GdvidCandidate> m_items;
+
+    bool initWithCallback(std::function<void(std::filesystem::path const&)> onPick) {
+        m_onPick = std::move(onPick);
+        if (!Popup::init(420.f, 260.f)) return false;
+
+        setTitle("Archivos .gdvid Detectados");
+        auto size = m_mainLayer->getContentSize();
+        m_items = scanLocalGdvidFiles();
+
+        if (m_items.empty()) {
+            auto geodeDir = (std::filesystem::path(geode::dirs::getGeodeDir().string()) / "video2gd").string();
+            auto* emptyLbl = CCLabelBMFont::create(
+                ("No se encontraron archivos .gdvid.\n\n"
+                 "Exporta un video desde la app Video2GD o copia tus .gdvid a:\n" +
+                 geodeDir + "\no Download/Video2GD")
+                    .c_str(),
+                "chatFont.fnt"
+            );
+            emptyLbl->setAlignment(CCTextAlignment::kCCTextAlignmentCenter);
+            emptyLbl->setScale(0.60f);
+            emptyLbl->setPosition({size.width * 0.5f, size.height * 0.50f});
+            emptyLbl->limitLabelWidth(375.f, 0.60f, 0.35f);
+            m_mainLayer->addChild(emptyLbl);
+            return true;
+        }
+
+        cocos2d::CCSize scrollSize{376.f, 182.f};
+        auto* scroll = geode::ScrollLayer::create(scrollSize);
+        scroll->setPosition({(size.width - scrollSize.width) * 0.5f, 22.f});
+        m_mainLayer->addChild(scroll);
+
+        constexpr float rowH = 38.f;
+        float totalH = std::max(scrollSize.height, static_cast<float>(m_items.size()) * rowH + 8.f);
+        scroll->m_contentLayer->setContentSize({scrollSize.width, totalH});
+
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        menu->setContentSize({scrollSize.width, totalH});
+        scroll->m_contentLayer->addChild(menu);
+
+        for (size_t i = 0; i < m_items.size(); ++i) {
+            auto const& item = m_items[i];
+            std::ostringstream lbl;
+            lbl << item.path.filename().string() << "  (" << (item.sizeBytes / 1024) << " KB - " << item.sourceTag << ")";
+            auto* spr = ButtonSprite::create(lbl.str().c_str(), 330, true, "chatFont.fnt", "GJ_button_05.png", 30.f, 0.55f);
+            auto* btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(GdvidListPopup::onSelectRow));
+            btn->setTag(static_cast<int>(i));
+            btn->setPosition({scrollSize.width * 0.5f, totalH - (static_cast<float>(i) + 0.5f) * rowH - 4.f});
+            menu->addChild(btn);
+        }
+
+        scroll->scrollToTop();
+        return true;
+    }
+
+    void onSelectRow(CCObject* sender) {
+        int idx = sender ? sender->getTag() : -1;
+        if (idx >= 0 && idx < static_cast<int>(m_items.size()) && m_onPick) {
+            auto chosen = m_items[idx].path;
+            this->onClose(nullptr);
+            m_onPick(chosen);
+        }
+    }
+};
 
 } // namespace
 
@@ -82,9 +237,14 @@ bool ImportPopup::initWithContext(LevelBrowserLayer* browser, LevelEditorLayer* 
     auto size = m_mainLayer->getContentSize();
     float cx = size.width * 0.5f;
 
-    auto* pickSpr = ButtonSprite::create("Elegir Archivo .gdvid", "goldFont.fnt", "GJ_button_01.png", 0.75f);
+    auto* listSpr = ButtonSprite::create("Lista .gdvid (App)", "goldFont.fnt", "GJ_button_01.png", 0.65f);
+    auto* listBtn = CCMenuItemSpriteExtra::create(listSpr, this, menu_selector(ImportPopup::onOpenLocalList));
+    listBtn->setPosition({cx - 95.f, size.height - 62.f});
+    m_buttonMenu->addChild(listBtn);
+
+    auto* pickSpr = ButtonSprite::create("Explorador", "goldFont.fnt", "GJ_button_04.png", 0.65f);
     auto* pickBtn = CCMenuItemSpriteExtra::create(pickSpr, this, menu_selector(ImportPopup::onPickFile));
-    pickBtn->setPosition({cx, size.height - 62.f});
+    pickBtn->setPosition({cx + 115.f, size.height - 62.f});
     m_buttonMenu->addChild(pickBtn);
 
     m_fileLabel = CCLabelBMFont::create("Ningun archivo seleccionado", "chatFont.fnt");
@@ -195,9 +355,31 @@ bool ImportPopup::initWithContext(LevelBrowserLayer* browser, LevelEditorLayer* 
     return true;
 }
 
+void ImportPopup::onOpenLocalList(CCObject*) {
+    Ref<ImportPopup> self = this;
+    if (auto* listPopup = GdvidListPopup::create([self](std::filesystem::path const& chosen) {
+            if (self) self->loadSelectedPath(chosen);
+        })) {
+        listPopup->show();
+    }
+}
+
+void ImportPopup::loadSelectedPath(std::filesystem::path const& picked) {
+    auto parsed = loadGdvidFromFile(picked, false);
+    if (parsed.isErr()) {
+        FLAlertLayer::create("Archivo inválido", parsed.unwrapErr(), "OK")->show();
+        return;
+    }
+    m_selectedPath = picked;
+    m_loadedFile = std::move(parsed).unwrap();
+    refreshInfoLabel();
+}
+
 void ImportPopup::onPickFile(CCObject*) {
     file::FilePickOptions opts;
+#ifndef GEODE_IS_ANDROID
     opts.filters.push_back({"GD Video (.gdvid)", {"*.gdvid"}});
+#endif
 
     Ref<ImportPopup> self = this;
     async::spawn(
@@ -211,16 +393,7 @@ void ImportPopup::onPickFile(CCObject*) {
             auto opt = res.unwrap();
             if (!opt) return;
 
-            std::filesystem::path picked(opt->string());
-            auto parsed = loadGdvidFromFile(picked, false);
-            if (parsed.isErr()) {
-                FLAlertLayer::create("Archivo inválido", parsed.unwrapErr(), "OK")->show();
-                return;
-            }
-
-            self->m_selectedPath = std::move(picked);
-            self->m_loadedFile = std::move(parsed).unwrap();
-            self->refreshInfoLabel();
+            self->loadSelectedPath(std::filesystem::path(opt->string()));
         }
     );
 }
