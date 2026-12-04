@@ -1,0 +1,2 @@
+-keep class de.sciss.jump3r.** { *; }
+-dontwarn de.sciss.jump3r.**

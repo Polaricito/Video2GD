@@ -8,7 +8,7 @@ else()
 endif()
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
-project(Video2GD VERSION 1.0.1 LANGUAGES CXX C)
+project(Video2GD VERSION 1.1.0 LANGUAGES CXX C)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     src/*.cpp

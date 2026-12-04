@@ -239,3 +239,23 @@ def test_i18n_es_and_en() -> None:
     warn_en = validate_mode_limits(MODE_VANILLA_RGB, 40, 30, 100, lang="en")
     assert warn_en is not None and "exceeds" in warn_en
 
+
+def test_parse_steam_library_vdf() -> None:
+    from core.mod_installer import parse_steam_library_paths
+
+    sample_vdf = """
+    "libraryfolders"
+    {
+        "0"
+        {
+            "path"		"C:\\\\Program Files (x86)\\\\Steam"
+        }
+        "1"
+        {
+            "path"		"D:\\\\SteamLibrary"
+        }
+    }
+    """
+    libs = parse_steam_library_paths(sample_vdf)
+    assert libs == [Path(r"C:\Program Files (x86)\Steam"), Path(r"D:\SteamLibrary")]
+

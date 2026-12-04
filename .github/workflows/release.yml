@@ -89,9 +89,33 @@ jobs:
             dist/Video2GD-Setup.exe
             dist/Video2GD-Portable.zip
 
+  build-android-app:
+    name: Build Android App (.apk)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run unit tests & build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk Video2GD-Android.apk
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: android_app/Video2GD-Android.apk
+
   release:
     name: Create GitHub Release
-    needs: [combine-mod, build-app]
+    needs: [combine-mod, build-app, build-android-app]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -106,10 +130,17 @@ jobs:
           name: Video2GD ${{ github.ref_name }}
           body: |
             ### Downloads / Descargas
-            - **`meowl.video2gd.geode`**: Geode mod for Geometry Dash 2.2091 on **Windows & Android (64-bit)** (place in `geode/mods/`). / Mod de Geode para Geometry Dash 2.2091 en **Windows y Android (64-bit)** (copiar en `geode/mods/`).
-            - **`Video2GD-Setup.exe`**: Windows installer (bundles FFmpeg + associates `.gdvid` files automatically). / Instalador de Windows (incluye FFmpeg + asocia archivos `.gdvid` automáticamente).
-            - **`Video2GD-Portable.zip`**: Portable desktop converter & `.gdvid` viewer. / Versión portable del conversor y visor `.gdvid`.
+            - **`meowl.video2gd.geode`**: Geode mod for Geometry Dash 2.2091 on **Windows & Android (64-bit)**.
+            - **`Video2GD-Android.apk`**: Native Android app (video converter with MP3 audio, `.gdvid` viewer, Mornye-inspired settings/profile/permissions, and 1-tap Geode auto-installer).
+            - **`Video2GD-Setup.exe`**: Windows installer (bundles FFmpeg + `.gdvid` file association + built-in Geode mod installer button).
+            - **`Video2GD-Portable.zip`**: Portable Windows converter & `.gdvid` viewer.
+
+            ### Quick PC Install / Instalación Rápida en PC (PowerShell)
+            ```powershell
+            irm https://raw.githubusercontent.com/Polaricito/Video2GD/main/scripts/install_pc.ps1 | iex
+            ```
           files: |
             artifacts/geode-mod/*.geode
+            artifacts/android-app/Video2GD-Android.apk
             artifacts/windows-app/Video2GD-Setup.exe
             artifacts/windows-app/Video2GD-Portable.zip

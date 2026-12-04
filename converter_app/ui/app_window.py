@@ -23,6 +23,7 @@ from core.gdvid_format import (
     write_gdvid,
 )
 from core.i18n import detect_default_lang, save_lang, tr
+from core.mod_installer import find_gd_dir, install_latest_geode_mod
 from core.processor import (
     build_greedy_frames,
     reconstruct_rects_frame,
@@ -320,6 +321,16 @@ class VideoConverterApp(ctk.CTk):
         self.assoc_btn.grid(row=0, column=1, padx=(4, 0), sticky="ew")
         row += 1
 
+        self.install_mod_btn = ctk.CTkButton(
+            left,
+            text="",
+            fg_color="#6D28D9",
+            hover_color="#7C3AED",
+            command=self._on_install_geode_mod,
+        )
+        self.install_mod_btn.grid(row=row, column=0, columnspan=2, padx=10, pady=(0, 6), sticky="ew")
+        row += 1
+
         self.progress = ctk.CTkProgressBar(left)
         self.progress.set(0)
         self.progress.grid(row=row, column=0, columnspan=2, padx=10, pady=(2, 4), sticky="ew")
@@ -405,6 +416,7 @@ class VideoConverterApp(ctk.CTk):
         self.export_btn.configure(text=self._t("btn_export"))
         self.extract_mp3_btn.configure(text=self._t("btn_extract_mp3"))
         self.assoc_btn.configure(text=self._t("btn_assoc"))
+        self.install_mod_btn.configure(text=self._t("btn_install_mod"))
         self.right_header_lbl.configure(text=self._t("right_header"))
         self.play_btn.configure(text=self._t("btn_pause" if self.is_playing else "btn_play"))
 
@@ -679,6 +691,44 @@ class VideoConverterApp(ctk.CTk):
         except Exception as exc:
             messagebox.showerror(self._t("err_assoc_title"), str(exc))
 
+    def _on_install_geode_mod(self) -> None:
+        if self._busy:
+            return
+        gd_dir = find_gd_dir()
+        if gd_dir is None:
+            chosen = filedialog.askdirectory(title=self._t("dlg_select_gd_dir"))
+            if not chosen:
+                return
+            gd_dir = Path(chosen)
+
+        self._set_busy(True, self._t("status_installing_mod"))
+        self.progress.set(0.35)
+
+        def worker() -> None:
+            try:
+                tag, dest = install_latest_geode_mod(gd_dir)
+
+                def done() -> None:
+                    self._set_busy(False, self._t("status_ready"))
+                    self.progress.set(1.0)
+                    messagebox.showinfo(
+                        self._t("info_mod_installed_title"),
+                        self._t("info_mod_installed_body", tag=tag, path=str(dest)),
+                    )
+
+                self.after(0, done)
+            except Exception as exc:
+                self.after(
+                    0,
+                    lambda e=exc: (
+                        self._set_busy(False, self._t("status_error", msg=e)),
+                        self.progress.set(0),
+                        messagebox.showerror(self._t("err_install_mod_title"), str(e)),
+                    ),
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def _set_busy(self, busy: bool, message: str = "") -> None:
         self._busy = busy
         state = "disabled" if busy else "normal"
@@ -686,6 +736,7 @@ class VideoConverterApp(ctk.CTk):
         self.open_gdvid_btn.configure(state=state)
         self.preview_btn.configure(state=state)
         self.export_btn.configure(state=state)
+        self.install_mod_btn.configure(state=state)
         if message:
             self.status_label.configure(text=message)
 
