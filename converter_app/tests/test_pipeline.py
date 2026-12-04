@@ -225,3 +225,17 @@ def test_limits_validation() -> None:
     assert validate_mode_limits(MODE_VANILLA_RECTS, 64, 36, 9500) is not None
     assert validate_mode_limits(MODE_RUNTIME_RGB, 160, 90, 9500) is None
     assert validate_mode_limits(MODE_RUNTIME_RGB, 300, 200, 100) is not None
+
+
+def test_i18n_es_and_en() -> None:
+    from core.i18n import TRANSLATIONS, tr
+
+    assert set(TRANSLATIONS["es"].keys()) == set(TRANSLATIONS["en"].keys())
+    assert tr("en", "btn_export") == "Export .gdvid File"
+    assert tr("es", "btn_export") == "Exportar Archivo .gdvid"
+
+    rep_en = estimate_level_stats(mode=MODE_RUNTIME_RGB, width=128, height=72, frame_count=100, lang="en")
+    assert "Realtime" in rep_en.status_label
+    warn_en = validate_mode_limits(MODE_VANILLA_RGB, 40, 30, 100, lang="en")
+    assert warn_en is not None and "exceeds" in warn_en
+

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -34,22 +34,31 @@ def estimate_level_stats(
     palette_size: int = 8,
     frames_rects: Optional[Sequence[Sequence[Tuple[int, int, int, int, int]]]] = None,
     audio_bytes_len: int = 0,
+    lang: str = "es",
 ) -> EstimateReport:
     """Compute exact or tightly estimated GD level statistics."""
+    is_en = (lang == "en")
+
     if mode == MODE_RUNTIME_RGB:
         screen_objs = width * height
-        trigger_objs = 2  # Move trigger + metadata text object
+        trigger_objs = 2
         total_objs = screen_objs + trigger_objs
         channels = 0
         groups = 1
-        # Rough RLE estimate (~35% of raw RGB + audio)
         raw_kb = (frame_count * width * height * 3 * 0.35 + audio_bytes_len) / 1024.0
         severity = "green" if total_objs <= 14500 else "yellow"
-        label = (
-            "Óptimo para Tiempo Real (hasta 160×90 fluido)"
-            if severity == "green"
-            else "Resolución ultra alta (>14.5k objetos): verifica FPS en juego"
-        )
+        if is_en:
+            label = (
+                "Optimal for Realtime (smooth up to 160×90)"
+                if severity == "green"
+                else "Ultra-high resolution (>14.5k objects): check in-game FPS"
+            )
+        else:
+            label = (
+                "Óptimo para Tiempo Real (hasta 160×90 fluido)"
+                if severity == "green"
+                else "Resolución ultra alta (>14.5k objetos): verifica FPS en juego"
+            )
         return EstimateReport(
             screen_objects=screen_objs,
             trigger_objects=trigger_objs,
@@ -67,7 +76,7 @@ def estimate_level_stats(
             color_triggers = count_delta_triggers(frames_rgb, delta_threshold)
         else:
             color_triggers = screen_objs + max(0, frame_count - 1) * int(screen_objs * 0.35)
-        trigger_objs = color_triggers + 1  # +1 Move trigger
+        trigger_objs = color_triggers + 1
         total_objs = screen_objs + trigger_objs
         channels = screen_objs
         groups = 1
@@ -75,16 +84,32 @@ def estimate_level_stats(
 
         if channels > 950:
             severity = "red"
-            label = f"Excede límite de Color Channels ({channels}/950)"
+            label = (
+                f"Exceeds Color Channel limit ({channels}/950)"
+                if is_en
+                else f"Excede límite de Color Channels ({channels}/950)"
+            )
         elif total_objs < 40000:
             severity = "green"
-            label = "100% Vanilla — Peso ligero (<40k objetos)"
+            label = (
+                "100% Vanilla — Lightweight (<40k objects)"
+                if is_en
+                else "100% Vanilla — Peso ligero (<40k objetos)"
+            )
         elif total_objs <= 80000:
             severity = "yellow"
-            label = "100% Vanilla — Nivel pesado (40k–80k objetos)"
+            label = (
+                "100% Vanilla — Heavy level (40k–80k objects)"
+                if is_en
+                else "100% Vanilla — Nivel pesado (40k–80k objetos)"
+            )
         else:
             severity = "red"
-            label = "Muy pesado (>80k objetos): baja FPS/resolución o sube Umbral Delta"
+            label = (
+                "Very heavy (>80k objects): lower FPS/resolution or raise Delta Threshold"
+                if is_en
+                else "Muy pesado (>80k objetos): baja FPS/resolución o sube Umbral Delta"
+            )
 
         return EstimateReport(
             screen_objects=screen_objs,
@@ -102,7 +127,6 @@ def estimate_level_stats(
         rect_objs = sum(len(r) for r in frames_rects)
     else:
         rect_objs = frame_count * max(12, (width * height) // 18)
-    # Initial palette color triggers + Move trigger + initial OFF toggles + per-frame ON/OFF toggles
     toggle_triggers = max(0, frame_count - 1) * 3
     trigger_objs = palette_size + 1 + toggle_triggers
     total_objs = rect_objs + trigger_objs
@@ -112,16 +136,32 @@ def estimate_level_stats(
 
     if frame_count > 9000:
         severity = "red"
-        label = f"Excede límite de Group IDs ({frame_count}/9000 frames)"
+        label = (
+            f"Exceeds Group ID limit ({frame_count}/9000 frames)"
+            if is_en
+            else f"Excede límite de Group IDs ({frame_count}/9000 frames)"
+        )
     elif total_objs < 40000:
         severity = "green"
-        label = "100% Vanilla Rectángulos — Peso ligero (<40k objetos)"
+        label = (
+            "100% Vanilla Rectangles — Lightweight (<40k objects)"
+            if is_en
+            else "100% Vanilla Rectángulos — Peso ligero (<40k objetos)"
+        )
     elif total_objs <= 80000:
         severity = "yellow"
-        label = "100% Vanilla Rectángulos — Nivel pesado (40k–80k objetos)"
+        label = (
+            "100% Vanilla Rectangles — Heavy level (40k–80k objects)"
+            if is_en
+            else "100% Vanilla Rectángulos — Nivel pesado (40k–80k objetos)"
+        )
     else:
         severity = "red"
-        label = "Muy pesado (>80k objetos): reduce FPS/colores o recorta duración"
+        label = (
+            "Very heavy (>80k objects): reduce FPS/colors or trim duration"
+            if is_en
+            else "Muy pesado (>80k objetos): reduce FPS/colores o recorta duración"
+        )
 
     return EstimateReport(
         screen_objects=rect_objs,

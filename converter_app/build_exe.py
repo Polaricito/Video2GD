@@ -1,4 +1,4 @@
-"""Build native Windows VideoToGD.exe via PyInstaller and bundle FFmpeg/FFprobe."""
+"""Build native Windows Video2GD.exe via PyInstaller and bundle FFmpeg/FFprobe."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def main() -> None:
         "--onedir",
         "--windowed",
         "--name",
-        "VideoToGD",
+        "Video2GD",
         "--icon",
         str(icon_path),
         "--paths",
@@ -53,11 +53,11 @@ def main() -> None:
     ]
     subprocess.run(cmd, check=True, cwd=str(ROOT))
 
-    ffmpeg_out = ROOT / "dist" / "VideoToGD" / "ffmpeg"
+    ffmpeg_out = ROOT / "dist" / "Video2GD" / "ffmpeg"
     ffmpeg_out.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ffmpeg_bin, ffmpeg_out / "ffmpeg.exe")
     shutil.copy2(ffprobe_bin, ffmpeg_out / "ffprobe.exe")
-    print(f"[OK] VideoToGD.exe generado en: {ROOT / 'dist' / 'VideoToGD' / 'VideoToGD.exe'}")
+    print(f"[OK] Video2GD.exe generado en: {ROOT / 'dist' / 'Video2GD' / 'Video2GD.exe'}")
 
 
 if __name__ == "__main__":

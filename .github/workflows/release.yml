@@ -16,15 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build Geode mod
-        uses: geode-sdk/build-mod@v2
+        id: build
+        uses: geode-sdk/build-geode-mod@main
         with:
-          working-directory: geode_mod
-          sdk: v6.1.0
+          path: geode_mod
+          target: Win64
+          sdk: given
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
           name: geode-mod
-          path: geode_mod/build/*.geode
+          path: ${{ steps.build.outputs.build-output }}/*.geode
 
   build-app:
     name: Build Native App & Installer (Windows)
@@ -48,11 +50,11 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value $binDir
       - name: Run Python pipeline tests
         run: pytest converter_app/tests/test_pipeline.py -v
-      - name: Build VideoToGD.exe with PyInstaller
+      - name: Build Video2GD.exe with PyInstaller
         run: python converter_app/build_exe.py
       - name: Package Portable ZIP
         shell: pwsh
-        run: Compress-Archive -Path "dist\VideoToGD\*" -DestinationPath "dist\Video2GD-Portable.zip" -Force
+        run: Compress-Archive -Path "dist\Video2GD\*" -DestinationPath "dist\Video2GD-Portable.zip" -Force
       - name: Build Setup Installer (Inno Setup)
         shell: pwsh
         run: |
@@ -83,10 +85,10 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Video2GD ${{ github.ref_name }}
           body: |
-            ### Descargas
-            - **`meowl.video2gd.geode`**: Instala o arrastra este archivo dentro de `geode/mods` en Geometry Dash.
-            - **`Video2GD-Setup.exe`**: Instalador nativo para Windows (incluye FFmpeg y asocia `.gdvid` automáticamente para previsualizar con doble clic).
-            - **`Video2GD-Portable.zip`**: Versión portable de escritorio sin instalador.
+            ### Downloads / Descargas
+            - **`meowl.video2gd.geode`**: Geode mod for Geometry Dash 2.2091 (place in `geode/mods/`). / Mod de Geode para Geometry Dash 2.2091 (copiar en `geode/mods/`).
+            - **`Video2GD-Setup.exe`**: Windows installer (bundles FFmpeg + associates `.gdvid` files automatically). / Instalador de Windows (incluye FFmpeg + asocia archivos `.gdvid` automáticamente).
+            - **`Video2GD-Portable.zip`**: Portable desktop converter & `.gdvid` viewer. / Versión portable del conversor y visor `.gdvid`.
           files: |
             artifacts/geode-mod/*.geode
             artifacts/windows-app/Video2GD-Setup.exe

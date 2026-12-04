@@ -212,18 +212,33 @@ def reconstruct_rects_frame(
     return canvas
 
 
-def validate_mode_limits(mode: int, width: int, height: int, frame_count: int) -> Optional[str]:
-    """Return a Spanish warning/error message if GD engine limits are exceeded."""
+def validate_mode_limits(
+    mode: int, width: int, height: int, frame_count: int, lang: str = "es"
+) -> Optional[str]:
+    """Return a localized warning/error message if GD engine limits are exceeded."""
+    is_en = (lang == "en")
     if mode == MODE_VANILLA_RGB and width * height > MAX_VANILLA_RGB_PIXELS:
+        if is_en:
+            return (
+                f"Vanilla RGB uses 1 Color Channel per pixel (max {MAX_VANILLA_RGB_PIXELS}). "
+                f"{width}×{height} = {width * height} pixels exceeds GD's 999 channel limit."
+            )
         return (
             f"Vanilla RGB usa 1 Color Channel por píxel (máx. {MAX_VANILLA_RGB_PIXELS}). "
             f"{width}×{height} = {width * height} píxeles excede el límite de 999 canales de GD."
         )
     if mode == MODE_VANILLA_RECTS and frame_count > MAX_VANILLA_RECT_FRAMES:
+        if is_en:
+            return (
+                f"Vanilla Rectangles uses 1 Group ID per frame (max {MAX_VANILLA_RECT_FRAMES}). "
+                f"{frame_count} frames exceed GD's group limit."
+            )
         return (
             f"Vanilla Rectángulos usa 1 Group ID por fotograma (máx. {MAX_VANILLA_RECT_FRAMES}). "
             f"{frame_count} fotogramas exceden el límite de grupos de GD."
         )
     if mode == MODE_RUNTIME_RGB and width * height > 36864:
+        if is_en:
+            return "Resolution too high (>256×144) exceeds the recommended maximum (36,864 pixels)."
         return "Resolución extremadamente alta (>256×144) excede el máximo recomendado (36,864 píxeles)."
     return None

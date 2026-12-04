@@ -1,7 +1,7 @@
 #define MyAppName "Video2GD"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.0.0"
 #define MyAppPublisher "Meowl"
-#define MyAppExeName "VideoToGD.exe"
+#define MyAppExeName "Video2GD.exe"
 
 [Setup]
 AppId={{8F9D4A1E-42F7-4C8B-B6B2-6C5E2F1A9001}
@@ -20,15 +20,15 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Languages]
-Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "assocgdvid"; Description: "Asociar archivos .gdvid con Video2GD (doble clic para previsualizar)"; GroupDescription: "Opciones de sistema"
+Name: "assocgdvid"; Description: "Associate .gdvid files with Video2GD (double-click to preview)"; GroupDescription: "System options"
 
 [Files]
-Source: "..\dist\VideoToGD\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Video2GD\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
