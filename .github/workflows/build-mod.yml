@@ -1,0 +1,23 @@
+name: Build Geode Mod
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Windows (.geode)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Geode SDK and build mod
+        uses: geode-sdk/build-mod@v2
+        with:
+          working-directory: geode_mod
+          sdk: v6.1.0
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meowl.video2gd
+          path: geode_mod/build/*.geode

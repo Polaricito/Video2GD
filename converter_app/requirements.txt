@@ -1,0 +1,5 @@
+customtkinter>=5.2.2
+pillow>=10.4.0
+numpy>=2.0.0
+pytest>=8.0.0
+pyinstaller>=6.10.0

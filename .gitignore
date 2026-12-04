@@ -1,0 +1,26 @@
+# Python
+converter_app/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# PyInstaller & Dist
+dist/
+build_pyinstaller/
+*.spec
+
+# Geode CMake build artifacts
+geode_mod/build/
+geode_mod/build-*/
+
+# User media / outputs
+*.gdvid
+*.mp3
+*.mp4
+*.mkv
+*.webm
+*.mov
+
+# OS
+.DS_Store
+Thumbs.db

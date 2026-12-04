@@ -1,0 +1,93 @@
+name: Release Mod & App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-mod:
+    name: Build Geode Mod (.geode)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Geode mod
+        uses: geode-sdk/build-mod@v2
+        with:
+          working-directory: geode_mod
+          sdk: v6.1.0
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: geode-mod
+          path: geode_mod/build/*.geode
+
+  build-app:
+    name: Build Native App & Installer (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r converter_app/requirements.txt
+      - name: Download FFmpeg binaries for bundling
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\ffmpeg.zip"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:TEMP\ffmpeg_extract" -Force
+          $binDir = (Get-ChildItem "$env:TEMP\ffmpeg_extract" -Directory | Select-Object -First 1).FullName + "\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $binDir
+      - name: Run Python pipeline tests
+        run: pytest converter_app/tests/test_pipeline.py -v
+      - name: Build VideoToGD.exe with PyInstaller
+        run: python converter_app/build_exe.py
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path "dist\VideoToGD\*" -DestinationPath "dist\Video2GD-Portable.zip" -Force
+      - name: Build Setup Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) { choco install innosetup -y }
+          & iscc installer/Video2GD.iss
+      - name: Upload App artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: |
+            dist/Video2GD-Setup.exe
+            dist/Video2GD-Portable.zip
+
+  release:
+    name: Create GitHub Release
+    needs: [build-mod, build-app]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Video2GD ${{ github.ref_name }}
+          body: |
+            ### Descargas
+            - **`meowl.video2gd.geode`**: Instala o arrastra este archivo dentro de `geode/mods` en Geometry Dash.
+            - **`Video2GD-Setup.exe`**: Instalador nativo para Windows (incluye FFmpeg y asocia `.gdvid` automáticamente para previsualizar con doble clic).
+            - **`Video2GD-Portable.zip`**: Versión portable de escritorio sin instalador.
+          files: |
+            artifacts/geode-mod/*.geode
+            artifacts/windows-app/Video2GD-Setup.exe
+            artifacts/windows-app/Video2GD-Portable.zip
