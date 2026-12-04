@@ -345,7 +345,7 @@ void ImportPopup::onImport(CCObject*) {
         msg << "\nAudio NONG guardado como Song ID " << m_config.nongSongId << ".";
     }
     Notification::create("Nivel creado en Mis Niveles", NotificationIcon::Success)->show();
-    FLAlertLayer::create("Video to GD", msg.str(), "OK")->show();
+    FLAlertLayer::create("Video2GD", msg.str(), "OK")->show();
     this->onClose(nullptr);
 }
 

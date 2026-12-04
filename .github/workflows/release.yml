@@ -8,25 +8,45 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build-mod:
-    name: Build Geode Mod (.geode)
-    runs-on: windows-latest
+    name: Build ${{ matrix.config.name }} (.geode)
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Windows
+            os: windows-latest
+            target: Win64
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
     steps:
       - uses: actions/checkout@v4
       - name: Build Geode mod
-        id: build
         uses: geode-sdk/build-geode-mod@main
         with:
           path: geode_mod
-          target: Win64
+          target: ${{ matrix.config.target }}
           sdk: given
+          combine: true
+
+  combine-mod:
+    name: Combine Geode Mod (.geode)
+    needs: build-mod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Combine platform builds
+        id: combine
+        uses: geode-sdk/build-geode-mod/combine@main
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
         with:
           name: geode-mod
-          path: ${{ steps.build.outputs.build-output }}/*.geode
+          path: ${{ steps.combine.outputs.build-output }}/*.geode
 
   build-app:
     name: Build Native App & Installer (Windows)
@@ -71,7 +91,7 @@ jobs:
 
   release:
     name: Create GitHub Release
-    needs: [build-mod, build-app]
+    needs: [combine-mod, build-app]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -86,7 +106,7 @@ jobs:
           name: Video2GD ${{ github.ref_name }}
           body: |
             ### Downloads / Descargas
-            - **`meowl.video2gd.geode`**: Geode mod for Geometry Dash 2.2091 (place in `geode/mods/`). / Mod de Geode para Geometry Dash 2.2091 (copiar en `geode/mods/`).
+            - **`meowl.video2gd.geode`**: Geode mod for Geometry Dash 2.2091 on **Windows & Android (64-bit)** (place in `geode/mods/`). / Mod de Geode para Geometry Dash 2.2091 en **Windows y Android (64-bit)** (copiar en `geode/mods/`).
             - **`Video2GD-Setup.exe`**: Windows installer (bundles FFmpeg + associates `.gdvid` files automatically). / Instalador de Windows (incluye FFmpeg + asocia archivos `.gdvid` automáticamente).
             - **`Video2GD-Portable.zip`**: Portable desktop converter & `.gdvid` viewer. / Versión portable del conversor y visor `.gdvid`.
           files: |

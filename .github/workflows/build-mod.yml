@@ -5,21 +5,44 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   build:
-    name: Build Windows (.geode)
-    runs-on: windows-latest
+    name: Build ${{ matrix.config.name }} (.geode)
+    runs-on: ${{ matrix.config.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: Windows
+            os: windows-latest
+            target: Win64
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
     steps:
       - uses: actions/checkout@v4
       - name: Build Geode mod
-        id: build
         uses: geode-sdk/build-geode-mod@main
         with:
           path: geode_mod
-          target: Win64
+          target: ${{ matrix.config.target }}
           sdk: given
-      - name: Upload .geode artifact
+          combine: true
+
+  combine:
+    name: Combine (.geode)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Combine platform builds
+        id: combine
+        uses: geode-sdk/build-geode-mod/combine@main
+      - name: Upload universal .geode artifact
         uses: actions/upload-artifact@v4
         with:
           name: meowl.video2gd
-          path: ${{ steps.build.outputs.build-output }}/*.geode
+          path: ${{ steps.combine.outputs.build-output }}/*.geode

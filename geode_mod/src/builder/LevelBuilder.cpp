@@ -5,10 +5,10 @@
 #include <Geode/binding/GameObject.hpp>
 #include <Geode/binding/LocalLevelManager.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
+#include <Geode/loader/Dirs.hpp>
 #include <Geode/utils/cocos.hpp>
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -95,14 +95,10 @@ geode::Result<> writeNongSong(GdvidFile const& vid, int songId) {
     if (songId <= 0) {
         return Err("El Song ID NONG debe ser un entero positivo.");
     }
-    char* localAppDataRaw = nullptr;
-    size_t localAppDataLen = 0;
-    if (_dupenv_s(&localAppDataRaw, &localAppDataLen, "LOCALAPPDATA") != 0 || !localAppDataRaw || !*localAppDataRaw) {
-        if (localAppDataRaw) std::free(localAppDataRaw);
-        return Err("No se encontró LOCALAPPDATA para escribir la canción NONG.");
+    std::filesystem::path gdSongsDir(geode::dirs::getSaveDir().string());
+    if (gdSongsDir.empty()) {
+        return Err("No se pudo obtener la carpeta de guardado de Geometry Dash para escribir la canción NONG.");
     }
-    std::filesystem::path gdSongsDir = std::filesystem::path(localAppDataRaw) / "GeometryDash";
-    std::free(localAppDataRaw);
 
     std::error_code ec;
     std::filesystem::create_directories(gdSongsDir, ec);

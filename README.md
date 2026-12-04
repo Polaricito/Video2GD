@@ -26,7 +26,9 @@ Download **`Video2GD-Setup.exe`** or **`Video2GD-Portable.zip`** from [Releases]
 
 ## 2. Geode Mod (`meowl.video2gd`)
 
-1. Install **`meowl.video2gd.geode`** into your Geometry Dash `geode/mods/` folder (or run `build_mod.bat` locally).
+Supported platforms on Geometry Dash `2.2091`: **Windows (Win64)** and **Android (64-bit / Android64)**.
+
+1. Install **`meowl.video2gd.geode`** into your Geometry Dash `geode/mods/` folder (or run `build_mod.bat` locally on Windows).
 2. **My Levels:** Click the blue **Video2GD** button on the left side to pick a `.gdvid` file and generate a centered Showcase level (static camera + configurable Zoom, `0.85x` default).
 3. **Level Editor:** Open the Pause Menu and click the cyan button on the left to insert a video into your current level without Group ID or Color Channel collisions.
 
@@ -34,7 +36,7 @@ Download **`Video2GD-Setup.exe`** or **`Video2GD-Portable.zip`** from [Releases]
 
 ## 3. Automated GitHub Releases
 
-Pushing a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) or triggering **Release Mod & App** in GitHub Actions builds and publishes:
-- `meowl.video2gd.geode`
+Pushing a version tag (e.g. `git tag v1.0.1 && git push origin v1.0.1`) or triggering **Release Mod & App** in GitHub Actions builds and publishes:
+- `meowl.video2gd.geode` (universal Windows + Android64 package)
 - `Video2GD-Setup.exe`
 - `Video2GD-Portable.zip`
